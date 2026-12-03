@@ -1,0 +1,89 @@
+---
+description: Lore Studio standing brief
+globs:
+alwaysApply: true
+---
+
+# Lore Studio — Standing Brief
+
+This is the standing brief for every task in this repo.
+
+## Product
+
+- Lore Studio turns a video idea into a vertical (9:16) animated story short, 30–60 s.
+- Each short has 5 hook variants (A–E) that share one body.
+- Includes an AI voice, sound, click-to-note revisions, and posting as Instagram trial reels.
+- Users never install anything.
+
+## Architecture (pnpm + Turborepo monorepo)
+
+- **`apps/web`** — Next.js App Router, TypeScript strict, Tailwind, shadcn/ui, Supabase auth (`@supabase/ssr`).
+- **`packages/shared`** — zod schemas + types (`Script`, `Hook`, `ShotList`, `Shot`, `StylePack`, `RevisionNote`, `Job`). Single source of truth.
+- **`packages/ai`** — every model call goes through this package (Anthropic + ElevenLabs clients, prompt templates, prompt caching). Nothing else imports provider SDKs.
+- **`packages/renderer`** — Remotion project. One generic composition `<StoryShort>` renders any valid `ShotList` using a `StylePack`.
+- **`workers/render`** — Node worker that renders shots/drafts/finals with `@remotion/renderer` and uploads to Supabase Storage.
+- **jobs** — Trigger.dev tasks in `apps/web/trigger` for the pipeline: script → voice → plan → render → qa → notify.
+
+## Golden Rule
+
+- Claude never writes code that runs at render time.
+- Claude returns JSON that must pass the zod schema in `packages/shared`.
+- Invalid output is retried with the zod error fed back (max 2 retries).
+- The only exception is a `custom` shot type, which is sandboxed and off by default.
+
+## Video Rules
+
+Source: `reference/skill/master-animator/SKILL.md` — read it when touching scripts, hooks, voice, planning, or sound. (Note: this file is not currently present in the repo; keep the reference.)
+
+### Timing and hooks
+
+- First spoken word on frame 0.
+- Hooks have a fixed length H (~3 s) or a measured per-hook length; the body is rendered once and offset by H.
+
+### Looping story formats
+
+- No sign-off line.
+- The last line leads back into every hook.
+- The last frame matches or cuts cleanly into frame 0.
+
+### Captions
+
+- Captions use the voice's exact words.
+
+### Mix
+
+- Music 13–15 LU under voice.
+- Music ducks -5 dB under words.
+- SFX at -6 dB.
+- Voice levelled per sentence.
+
+### Shot quality
+
+- Mostly medium/wide framings.
+- Warm, motivated light (no flat noon).
+- Every frame dense: background people, set dressing, a foreground object.
+- Every shot uses a different camera move and framing from the one before.
+- Never the same place twice in a row.
+- The camera never passes through geometry.
+- Nothing pops into existence.
+- Marks and stamps stay once made.
+- The hero object is whole in frame.
+- Faces neutral unless the line gives a reason.
+- No flickering surfaces.
+- Background walkers have neutral faces and walk at a normal pace.
+- Real brand logos are plain lettering.
+
+## Code
+
+- TypeScript strict.
+- zod-validated env in `packages/shared/env.ts`.
+- Supabase RLS on every table.
+- Secrets server-side only.
+- vitest for pure functions.
+- Small files.
+- No new dependency without saying why.
+
+## Reference Material
+
+- `reference/` is read-only source material (the creator's existing engine and skill).
+- Port ideas from it; never import from it at runtime.
